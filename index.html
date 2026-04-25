@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Progressive Overload</title>
+
+  <!-- PWA wiring -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- Tailwind (Play CDN — no build step) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- React + Babel -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0A0A0A;
+      --surface: #141414;
+      --surface-2: #1A1A1A;
+      --surface-3: #222222;
+      --border: #262626;
+      --border-strong: #333333;
+      --text: #FAFAFA;
+      --text-dim: #8A8A8A;
+      --text-muted: #555555;
+      --accent: #E8FF3A;
+      --accent-dim: #7A8A1F;
+      --danger: #FF4848;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, #root { background: var(--bg); margin: 0; padding: 0; }
+    body {
+      font-family: 'Manrope', system-ui, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 20% 0%, rgba(232,255,58,0.04), transparent 40%),
+        radial-gradient(circle at 80% 100%, rgba(232,255,58,0.02), transparent 50%);
+    }
+    .font-display { font-family: 'Anton', 'Impact', sans-serif; letter-spacing: 0.02em; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    input, button, textarea, select { font-family: inherit; color: inherit; }
+    input:focus, textarea:focus { outline: none; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .fade-in { animation: fadeSlide 0.25s ease-out both; }
+    @keyframes pulse-dot { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+    .pulse-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useMemo } = React;
+
+    /* =========================================================
+       INLINE SVG ICONS (replaces lucide-react)
+       ========================================================= */
+    const Svg = ({ children, size = 24, strokeWidth = 2, ...rest }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" strokeWidth={strokeWidth}
+           strokeLinecap="round" strokeLinejoin="round" {...rest}>
+        {children}
+      </svg>
+    );
+    const ChevronRight = (p) => <Svg {...p}><path d="m9 18 6-6-6-6"/></Svg>;
+    const ChevronLeft  = (p) => <Svg {...p}><path d="m15 18-6-6 6-6"/></Svg>;
+    const Plus         = (p) => <Svg {...p}><path d="M5 12h14"/><path d="M12 5v14"/></Svg>;
+    const Trash2       = (p) => <Svg {...p}><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></Svg>;
+    const History      = (p) => <Svg {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></Svg>;
+    const Play         = (p) => <Svg {...p}><polygon points="6 3 20 12 6 21 6 3"/></Svg>;
+    const Calendar     = (p) => <Svg {...p}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></Svg>;
+    const Edit3        = (p) => <Svg {...p}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></Svg>;
+    const Check        = (p) => <Svg {...p}><polyline points="20 6 9 17 4 12"/></Svg>;
+    const Dumbbell     = (p) => <Svg {...p}><path d="M6 7v10"/><path d="M9 5v14"/><path d="M15 5v14"/><path d="M18 7v10"/><line x1="9" y1="12" x2="15" y2="12"/></Svg>;
+    const StickyNote   = (p) => <Svg {...p}><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></Svg>;
+
+    /* =========================================================
+       QUICK TAGS
+       ========================================================= */
+    const TAGS = [
+      { id: 'warmup',  label: 'Warm-up',   color: '#8899B3' },
+      { id: 'easy',    label: 'Easy',      color: '#8FD14F' },
+      { id: 'hard',    label: 'Hard',      color: '#FF6B1A' },
+      { id: 'failure', label: 'Failure',   color: '#FF4848' },
+      { id: 'pr',      label: 'PR',        color: '#4ECDC4' },
+      { id: 'form',    label: 'Good Form', color: '#E8FF3A' },
+      { id: 'badform', label: 'Bad Form',  color: '#D4A017' },
+      { id: 'pain',    label: 'Pain',      color: '#FF2D55' },
+    ];
+    const tagById = (id) => TAGS.find((t) => t.id === id);
+
+    /* =========================================================
+       DEFAULT TRAINING DAYS
+       ========================================================= */
+    const DEFAULT_DAYS = [
+      { id: 'day1', number: 'I',   name: 'Upper Body',
+        exercises: [
+          { name: 'Bench Press', defaultSets: 4 },
+          { name: 'Pull-ups', defaultSets: 4 },
+          { name: 'Overhead Press', defaultSets: 3 },
+          { name: 'Barbell Row', defaultSets: 3 },
+          { name: 'Bicep Curls', defaultSets: 3 },
+          { name: 'Tricep Extensions', defaultSets: 3 },
+        ]
+      },
+      { id: 'day2', number: 'II',  name: 'Arms & Legs',
+        exercises: [
+          { name: 'Back Squat', defaultSets: 4 },
+          { name: 'Leg Press', defaultSets: 3 },
+          { name: 'Bicep Curls', defaultSets: 3 },
+          { name: 'Tricep Dips', defaultSets: 3 },
+          { name: 'Hammer Curls', defaultSets: 3 },
+          { name: 'Calf Raises', defaultSets: 4 },
+        ]
+      },
+      { id: 'day3', number: 'III', name: 'Back & Shoulders',
+        exercises: [
+          { name: 'Deadlift', defaultSets: 4 },
+          { name: 'Lat Pulldown', defaultSets: 4 },
+          { name: 'Seated Row', defaultSets: 3 },
+          { name: 'Overhead Press', defaultSets: 4 },
+          { name: 'Lateral Raises', defaultSets: 3 },
+          { name: 'Face Pulls', defaultSets: 3 },
+        ]
+      },
+      { id: 'day4', number: 'IV',  name: 'Legs',
+        exercises: [
+          { name: 'Back Squat', defaultSets: 4 },
+          { name: 'Romanian Deadlift', defaultSets: 4 },
+          { name: 'Leg Press', defaultSets: 3 },
+          { name: 'Leg Curls', defaultSets: 3 },
+          { name: 'Leg Extensions', defaultSets: 3 },
+          { name: 'Calf Raises', defaultSets: 4 },
+        ]
+      },
+      { id: 'day5', number: 'V',   name: 'Chest & Arms',
+        exercises: [
+          { name: 'Bench Press', defaultSets: 4 },
+          { name: 'Incline Dumbbell Press', defaultSets: 4 },
+          { name: 'Chest Flyes', defaultSets: 3 },
+          { name: 'Dips', defaultSets: 3 },
+          { name: 'Bicep Curls', defaultSets: 4 },
+          { name: 'Tricep Extensions', defaultSets: 4 },
+        ]
+      },
+    ];
+
+    /* =========================================================
+       UTILITIES
+       ========================================================= */
+    const uid = () => `${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+    const fmtDate = (ts) => new Date(ts).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+    const fmtTime = (ts) => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const findPreviousSession = (sessions, dayId, excludeId = null) =>
+      sessions.filter(s => s.dayId === dayId && s.id !== excludeId && s.completed)
+              .sort((a,b) => b.date - a.date)[0] || null;
+
+    /* =========================================================
+       SHARED UI
+       ========================================================= */
+    const Screen = ({ children }) => (
+      <div className="fade-in flex flex-col min-h-screen" style={{ background: 'var(--bg)' }}>{children}</div>
+    );
+
+    const TopBar = ({ title, onBack, right }) => (
+      <div className="sticky top-0 z-20 flex items-center justify-between px-5 py-4"
+           style={{ background: 'rgba(10,10,10,0.92)', backdropFilter: 'blur(10px)', borderBottom: '1px solid var(--border)' }}>
+        <div className="flex items-center gap-3 min-w-0">
+          {onBack && (
+            <button onClick={onBack} className="flex items-center justify-center w-9 h-9 -ml-2 rounded-full"
+                    style={{ color: 'var(--text)' }} aria-label="Back">
+              <ChevronLeft size={24} />
+            </button>
+          )}
+          <div className="truncate font-display text-xl uppercase tracking-wide">{title}</div>
+        </div>
+        <div className="flex items-center gap-2">{right}</div>
+      </div>
+    );
+
+    const Button = ({ children, onClick, variant = 'primary', full, icon: Icon, ...rest }) => {
+      const styles = {
+        primary:   { background: 'var(--accent)',   color: '#0A0A0A' },
+        secondary: { background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border-strong)' },
+        ghost:     { background: 'transparent',     color: 'var(--text-dim)' },
+        danger:    { background: 'transparent',     color: 'var(--danger)', border: '1px solid #3a1a1a' },
+      }[variant];
+      return (
+        <button onClick={onClick}
+                className={`inline-flex items-center justify-center gap-2 font-semibold uppercase tracking-wider text-sm transition-colors ${full ? 'w-full' : ''} px-5 py-3`}
+                style={{ ...styles, borderRadius: 2 }} {...rest}>
+          {Icon && <Icon size={16} strokeWidth={2.5} />}
+          {children}
+        </button>
+      );
+    };
+
+    /* =========================================================
+       HOME VIEW
+       ========================================================= */
+    const HomeView = ({ days, sessions, onOpen }) => {
+      const lastByDay = useMemo(() => {
+        const m = {};
+        sessions.forEach(s => {
+          if (!s.completed) return;
+          if (!m[s.dayId] || s.date > m[s.dayId].date) m[s.dayId] = s;
+        });
+        return m;
+      }, [sessions]);
+      const totalSessions = sessions.filter(s => s.completed).length;
+
+      return (
+        <Screen>
+          <div className="px-5 pt-10 pb-6">
+            <div className="flex items-end justify-between">
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-[0.25em] mb-2" style={{ color: 'var(--accent)' }}>⬤ Training Log</div>
+                <h1 className="font-display uppercase leading-[0.9]" style={{ fontSize: '3rem' }}>Progressive<br/>Overload</h1>
+              </div>
+            </div>
+            <div className="mt-5 pt-4 flex items-center justify-between font-mono text-xs"
+                 style={{ borderTop: '1px solid var(--border)', color: 'var(--text-dim)' }}>
+              <span className="uppercase tracking-widest">Split · 5 Days</span>
+              <span><span style={{ color: 'var(--text)' }}>{totalSessions}</span> sessions logged</span>
+            </div>
+          </div>
+          <div className="px-5 pb-10 space-y-3">
+            {days.map(d => {
+              const last = lastByDay[d.id];
+              return (
+                <button key={d.id} onClick={() => onOpen(d.id)} className="group w-full text-left"
+                        style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 2 }}>
+                  <div className="relative flex items-stretch">
+                    <div className="flex items-center justify-center font-display text-4xl"
+                         style={{ width: 84, background: 'var(--surface-2)', color: 'var(--accent)', borderRight: '1px solid var(--border)' }}>
+                      {d.number}
+                    </div>
+                    <div className="flex-1 px-4 py-4">
+                      <div className="font-mono text-[10px] uppercase tracking-[0.2em]" style={{ color: 'var(--text-muted)' }}>Day {d.number}</div>
+                      <div className="font-display uppercase text-xl leading-tight mt-0.5">{d.name}</div>
+                      <div className="mt-1.5 font-mono text-[11px]" style={{ color: last ? 'var(--text-dim)' : 'var(--text-muted)' }}>
+                        {last ? `Last: ${fmtDate(last.date)}` : 'No sessions yet'}
+                      </div>
+                    </div>
+                    <div className="flex items-center pr-4" style={{ color: 'var(--text-dim)' }}><ChevronRight size={22}/></div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Screen>
+      );
+    };
+
+    /* =========================================================
+       DAY ACTIONS VIEW
+       ========================================================= */
+    const ActionCard = ({ icon: Icon, title, subtitle, onClick, primary }) => (
+      <button onClick={onClick} className="w-full text-left flex items-center gap-4 px-5 py-5"
+              style={{
+                background: primary ? 'var(--accent)' : 'var(--surface)',
+                color: primary ? '#0A0A0A' : 'var(--text)',
+                border: primary ? 'none' : '1px solid var(--border)',
+                borderRadius: 2,
+              }}>
+        <div className="flex items-center justify-center"
+             style={{ width: 44, height: 44, background: primary ? 'rgba(0,0,0,0.1)' : 'var(--surface-2)', borderRadius: 2 }}>
+          <Icon size={22} strokeWidth={2.5}/>
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="font-display uppercase text-lg leading-none">{title}</div>
+          <div className="font-mono text-[11px] mt-1.5"
+               style={{ color: primary ? 'rgba(10,10,10,0.7)' : 'var(--text-dim)' }}>{subtitle}</div>
+        </div>
+        <ChevronRight size={20} style={{ opacity: 0.6 }}/>
+      </button>
+    );
+
+    const DayActionsView = ({ day, sessions, onBack, onNew, onHistory, onEdit }) => {
+      const daySessions = sessions.filter(s => s.dayId === day.id && s.completed);
+      return (
+        <Screen>
+          <TopBar title={`Day ${day.number}`} onBack={onBack}/>
+          <div className="px-5 pt-6 pb-4">
+            <div className="font-mono text-[11px] uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>Session Menu</div>
+            <h2 className="font-display uppercase text-4xl leading-[0.95] mt-2">{day.name}</h2>
+            <div className="font-mono text-xs mt-2" style={{ color: 'var(--text-dim)' }}>
+              {day.exercises.length} exercises · {daySessions.length} past sessions
+            </div>
+          </div>
+          <div className="px-5 pt-4 space-y-3">
+            <ActionCard icon={Play} title="Start New Session"
+                        subtitle="Log today's workout. Previous numbers will show alongside each set."
+                        onClick={onNew} primary/>
+            <ActionCard icon={History} title="Session History"
+                        subtitle={daySessions.length ? `${daySessions.length} completed sessions` : 'Nothing recorded yet'}
+                        onClick={onHistory}/>
+            <ActionCard icon={Edit3} title="Edit Exercises"
+                        subtitle="Rename, add, or remove exercises for this day"
+                        onClick={onEdit}/>
+          </div>
+        </Screen>
+      );
+    };
+
+    /* =========================================================
+       WORKOUT VIEW
+       ========================================================= */
+    const WorkoutView = ({ session, prevSession, onChange, onFinish, onBack, onDiscard, readOnly }) => {
+      const [noteOpenFor, setNoteOpenFor] = useState(null);
+
+      const updateSet = (exIdx, setIdx, patch) => {
+        const next = { ...session };
+        next.exercises = next.exercises.map((ex, i) => i !== exIdx ? ex :
+          ({ ...ex, sets: ex.sets.map((s, j) => j === setIdx ? { ...s, ...patch } : s) }));
+        onChange(next);
+      };
+      const addSet = (exIdx) => {
+        const next = { ...session };
+        next.exercises = next.exercises.map((ex, i) => i !== exIdx ? ex :
+          ({ ...ex, sets: [...ex.sets, { weight:'', reps:'', notes:'', tags: [] }] }));
+        onChange(next);
+      };
+      const removeSet = (exIdx, setIdx) => {
+        const next = { ...session };
+        next.exercises = next.exercises.map((ex, i) => {
+          if (i !== exIdx) return ex;
+          if (ex.sets.length <= 1) return ex;
+          return { ...ex, sets: ex.sets.filter((_, j) => j !== setIdx) };
+        });
+        onChange(next);
+      };
+      const toggleTag = (exIdx, setIdx, tagId) => {
+        const set = session.exercises[exIdx].sets[setIdx];
+        const current = set.tags || [];
+        const nextTags = current.includes(tagId) ? current.filter(t => t !== tagId) : [...current, tagId];
+        updateSet(exIdx, setIdx, { tags: nextTags });
+      };
+      const findPrevSet = (exName, setIdx) => {
+        if (!prevSession) return null;
+        const prevEx = prevSession.exercises.find(e => e.name === exName);
+        if (!prevEx) return null;
+        return prevEx.sets[setIdx] || null;
+      };
+
+      return (
+        <Screen>
+          <TopBar
+            title={readOnly ? 'History' : 'Logging'}
+            onBack={onBack}
+            right={!readOnly ? (
+              <button onClick={onDiscard} className="font-mono text-[11px] uppercase tracking-widest"
+                      style={{ color: 'var(--danger)' }}>Discard</button>
+            ) : null}
+          />
+          <div className="px-5 pt-5 pb-4" style={{ borderBottom: '1px solid var(--border)' }}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>
+                  Day {session.dayNumber} {readOnly ? '· Archived' : '· In Progress'}
+                </div>
+                <div className="font-display uppercase text-3xl leading-tight mt-1">{session.dayName}</div>
+              </div>
+              <div className="font-mono text-[11px] text-right leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+                <div className="flex items-center gap-1.5 justify-end"><Calendar size={11}/> {fmtDate(session.date)}</div>
+                <div className="mt-0.5">{fmtTime(session.date)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-5 py-5 space-y-6 flex-1">
+            {session.exercises.map((ex, exIdx) => (
+              <div key={exIdx}>
+                <div className="flex items-baseline justify-between mb-3">
+                  <div>
+                    <div className="font-mono text-[10px] uppercase tracking-[0.2em]" style={{ color: 'var(--text-muted)' }}>
+                      Exercise {String(exIdx + 1).padStart(2, '0')}
+                    </div>
+                    <div className="font-display uppercase text-xl leading-tight">{ex.name}</div>
+                  </div>
+                  <div className="font-mono text-[10px] uppercase tracking-widest" style={{ color: 'var(--text-dim)' }}>
+                    {ex.sets.length} sets
+                  </div>
+                </div>
+
+                <div className="grid gap-2 pb-2 mb-2 font-mono text-[9px] uppercase tracking-[0.2em]"
+                     style={{ color: 'var(--text-muted)', gridTemplateColumns: '28px 1fr 1fr 28px 1fr',
+                              borderBottom: '1px dashed var(--border)' }}>
+                  <div>Set</div><div>Kg</div><div>Reps</div><div></div><div className="text-right">Previous</div>
+                </div>
+
+                {ex.sets.map((set, setIdx) => {
+                  const prev = findPrevSet(ex.name, setIdx);
+                  const noteKey = `${exIdx}_${setIdx}`;
+                  const setTags = set.tags || [];
+                  const hasText = set.notes && set.notes.trim().length > 0;
+                  const hasNote = hasText || setTags.length > 0;
+                  return (
+                    <div key={setIdx} className="mb-1.5">
+                      <div className="grid gap-2 items-center" style={{ gridTemplateColumns: '28px 1fr 1fr 28px 1fr' }}>
+                        <div className="font-display text-lg" style={{ color: 'var(--accent)' }}>{setIdx + 1}</div>
+                        <input type="number" inputMode="decimal" step="0.5" disabled={readOnly}
+                               value={set.weight} onChange={(e) => updateSet(exIdx, setIdx, { weight: e.target.value })}
+                               placeholder="—" className="font-mono text-base py-2.5 px-2 w-full"
+                               style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 2, color: 'var(--text)' }}/>
+                        <input type="number" inputMode="numeric" disabled={readOnly}
+                               value={set.reps} onChange={(e) => updateSet(exIdx, setIdx, { reps: e.target.value })}
+                               placeholder="—" className="font-mono text-base py-2.5 px-2 w-full"
+                               style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 2, color: 'var(--text)' }}/>
+                        <button onClick={() => !readOnly && setNoteOpenFor(noteOpenFor === noteKey ? null : noteKey)}
+                                className="flex items-center justify-center w-7 h-7"
+                                style={{ background: hasNote ? 'var(--accent-dim)' : 'var(--surface-2)',
+                                         color: hasNote ? 'var(--accent)' : 'var(--text-dim)', borderRadius: 2 }}
+                                title="Notes">
+                          <StickyNote size={13}/>
+                        </button>
+                        <div className="font-mono text-sm text-right pr-1"
+                             style={{ color: prev ? 'var(--text-dim)' : 'var(--text-muted)' }}>
+                          {prev && (prev.weight || prev.reps) ? (
+                            <span>
+                              <span style={{ color: 'var(--text)' }}>{prev.weight || '—'}</span>
+                              <span style={{ color: 'var(--text-muted)' }}> × </span>
+                              <span style={{ color: 'var(--text)' }}>{prev.reps || '—'}</span>
+                            </span>
+                          ) : <span>—</span>}
+                        </div>
+                      </div>
+
+                      {noteOpenFor === noteKey && !readOnly && (
+                        <div className="mt-2 mb-3 p-3"
+                             style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 2 }}>
+                          <div className="font-mono text-[9px] uppercase tracking-[0.25em] mb-2" style={{ color: 'var(--text-muted)' }}>Quick Tags</div>
+                          <div className="flex flex-wrap gap-1.5 mb-3">
+                            {TAGS.map(tag => {
+                              const selected = setTags.includes(tag.id);
+                              return (
+                                <button key={tag.id} onClick={() => toggleTag(exIdx, setIdx, tag.id)}
+                                        className="font-mono text-[10px] uppercase tracking-widest px-2.5 py-1.5 transition-colors"
+                                        style={{
+                                          background: selected ? tag.color : 'transparent',
+                                          color: selected ? '#0A0A0A' : tag.color,
+                                          border: `1px solid ${selected ? tag.color : 'var(--border-strong)'}`,
+                                          borderRadius: 2,
+                                          fontWeight: selected ? 700 : 600,
+                                        }}>
+                                  {tag.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="font-mono text-[9px] uppercase tracking-[0.25em] mb-2" style={{ color: 'var(--text-muted)' }}>Custom Note</div>
+                          <div className="flex items-start gap-2">
+                            <textarea value={set.notes}
+                                      onChange={(e) => updateSet(exIdx, setIdx, { notes: e.target.value })}
+                                      placeholder="Form cues, RPE, how it felt…" rows={2}
+                                      className="flex-1 font-mono text-sm p-2"
+                                      style={{ background: 'var(--surface-2)', border: '1px solid var(--border)',
+                                               borderRadius: 2, color: 'var(--text)', resize: 'vertical' }}/>
+                            <button onClick={() => removeSet(exIdx, setIdx)}
+                                    className="flex items-center justify-center w-9 h-9 mt-0.5"
+                                    style={{ background: 'transparent', color: 'var(--danger)',
+                                             border: '1px solid #3a1a1a', borderRadius: 2 }} title="Remove set">
+                              <Trash2 size={14}/>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {hasNote && noteOpenFor !== noteKey && (
+                        <div className="pl-[36px] pr-1 mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {setTags.map(tagId => {
+                            const tag = tagById(tagId);
+                            if (!tag) return null;
+                            return (
+                              <span key={tagId} className="font-mono text-[9px] uppercase tracking-widest px-1.5 py-0.5"
+                                    style={{ background: tag.color, color: '#0A0A0A', borderRadius: 2, fontWeight: 700 }}>
+                                {tag.label}
+                              </span>
+                            );
+                          })}
+                          {hasText && (
+                            <span className="font-mono text-[11px] italic leading-snug" style={{ color: 'var(--text-dim)' }}>
+                              ↳ {set.notes}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {!readOnly && (
+                  <button onClick={() => addSet(exIdx)}
+                          className="mt-2 flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest py-2"
+                          style={{ color: 'var(--accent)' }}>
+                    <Plus size={14} strokeWidth={2.5}/> Add Set
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {!readOnly && (
+            <div className="sticky bottom-0 px-5 py-4"
+                 style={{ background: 'rgba(10,10,10,0.95)', backdropFilter: 'blur(10px)', borderTop: '1px solid var(--border)' }}>
+              <Button onClick={onFinish} full icon={Check}>Finish Session</Button>
+              <div className="flex items-center justify-center gap-2 mt-2 font-mono text-[10px] uppercase tracking-widest"
+                   style={{ color: 'var(--text-muted)' }}>
+                <span className="pulse-dot">●</span> Auto-saving
+              </div>
+            </div>
+          )}
+        </Screen>
+      );
+    };
+
+    /* =========================================================
+       HISTORY LIST VIEW
+       ========================================================= */
+    const HistoryListView = ({ day, sessions, onBack, onOpen }) => {
+      const daySessions = sessions.filter(s => s.dayId === day.id && s.completed)
+                                  .sort((a,b) => b.date - a.date);
+      return (
+        <Screen>
+          <TopBar title={`${day.name} · History`} onBack={onBack}/>
+          <div className="px-5 py-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>
+              {daySessions.length} sessions
+            </div>
+            <div className="font-display uppercase text-2xl mt-1">Day {day.number} Archive</div>
+          </div>
+          {daySessions.length === 0 ? (
+            <div className="px-5 py-10 text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 mb-4"
+                   style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 2 }}>
+                <Dumbbell size={28} style={{ color: 'var(--text-muted)' }}/>
+              </div>
+              <div className="font-mono text-sm" style={{ color: 'var(--text-dim)' }}>
+                No sessions logged yet.<br/>Your first workout will appear here.
+              </div>
+            </div>
+          ) : (
+            <div className="px-5 pb-10 space-y-2">
+              {daySessions.map((s, i) => {
+                const totalSets = s.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
+                const volume = s.exercises.reduce((acc, ex) =>
+                  acc + ex.sets.reduce((a, st) => a + (Number(st.weight)||0) * (Number(st.reps)||0), 0), 0);
+                return (
+                  <button key={s.id} onClick={() => onOpen(s)}
+                          className="w-full text-left flex items-center gap-4 px-4 py-4"
+                          style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 2 }}>
+                    <div className="flex flex-col items-center justify-center font-mono text-xs"
+                         style={{ width: 52, padding: '8px 0', background: 'var(--surface-2)', color: 'var(--accent)' }}>
+                      <div className="font-display text-lg leading-none">{new Date(s.date).getDate()}</div>
+                      <div className="text-[9px] uppercase mt-0.5" style={{ color: 'var(--text-dim)' }}>
+                        {new Date(s.date).toLocaleDateString(undefined, { month: 'short' })}
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-display uppercase text-base leading-none">Session #{daySessions.length - i}</div>
+                      <div className="font-mono text-[11px] mt-1.5" style={{ color: 'var(--text-dim)' }}>
+                        {totalSets} sets · {volume.toLocaleString()} kg volume
+                      </div>
+                    </div>
+                    <ChevronRight size={18} style={{ color: 'var(--text-dim)' }}/>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Screen>
+      );
+    };
+
+    /* =========================================================
+       EDIT DAY VIEW
+       ========================================================= */
+    const EditDayView = ({ day, onBack, onSave }) => {
+      const [exercises, setExercises] = useState(day.exercises.map(e => ({ ...e })));
+      const update = (idx, patch) => setExercises(arr => arr.map((e,i) => i === idx ? { ...e, ...patch } : e));
+      const remove = (idx) => setExercises(arr => arr.filter((_,i) => i !== idx));
+      const add = () => setExercises(arr => [...arr, { name: 'New Exercise', defaultSets: 3 }]);
+      return (
+        <Screen>
+          <TopBar title="Edit Exercises" onBack={onBack}
+                  right={
+                    <button onClick={() => onSave(exercises)}
+                            className="font-mono text-[11px] uppercase tracking-widest px-3 py-1.5"
+                            style={{ color: '#0A0A0A', background: 'var(--accent)', borderRadius: 2 }}>Save</button>
+                  }/>
+          <div className="px-5 py-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>
+              Day {day.number} · {day.name}
+            </div>
+            <div className="font-mono text-xs mt-2" style={{ color: 'var(--text-dim)' }}>
+              Renaming an exercise will break the history link for that movement.
+            </div>
+          </div>
+          <div className="px-5 pb-6 space-y-2">
+            {exercises.map((ex, i) => (
+              <div key={i} className="flex items-center gap-2 p-2"
+                   style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 2 }}>
+                <div className="font-mono text-xs px-2" style={{ color: 'var(--text-muted)', minWidth: 26 }}>
+                  {String(i + 1).padStart(2, '0')}
+                </div>
+                <input type="text" value={ex.name}
+                       onChange={(e) => update(i, { name: e.target.value })}
+                       className="flex-1 py-2 px-2 font-display uppercase text-base"
+                       style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 2 }}/>
+                <input type="number" value={ex.defaultSets} min={1} max={10}
+                       onChange={(e) => update(i, { defaultSets: Math.max(1, parseInt(e.target.value) || 1) })}
+                       className="w-14 py-2 px-2 font-mono text-center"
+                       style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 2 }}
+                       title="Default number of sets"/>
+                <button onClick={() => remove(i)} className="flex items-center justify-center w-9 h-9"
+                        style={{ color: 'var(--danger)' }}>
+                  <Trash2 size={15}/>
+                </button>
+              </div>
+            ))}
+            <button onClick={add}
+                    className="w-full flex items-center justify-center gap-2 py-3 mt-2 font-mono text-[11px] uppercase tracking-widest"
+                    style={{ background: 'transparent', border: '1px dashed var(--border-strong)', color: 'var(--accent)', borderRadius: 2 }}>
+              <Plus size={14} strokeWidth={2.5}/> Add Exercise
+            </button>
+          </div>
+        </Screen>
+      );
+    };
+
+    /* =========================================================
+       MAIN APP
+       ========================================================= */
+    function App() {
+      const [view, setView] = useState('home');
+      const [selectedDayId, setSelectedDayId] = useState(null);
+      const [currentSessionId, setCurrentSessionId] = useState(null);
+      const [viewingSessionId, setViewingSessionId] = useState(null);
+      const [daysConfig, setDaysConfig] = useState(DEFAULT_DAYS);
+      const [sessions, setSessions] = useState([]);
+      const [loaded, setLoaded] = useState(false);
+
+      // Load from localStorage on mount
+      useEffect(() => {
+        try {
+          const dc = localStorage.getItem('overload-days-config');
+          if (dc) {
+            const parsed = JSON.parse(dc);
+            if (Array.isArray(parsed) && parsed.length === 5) setDaysConfig(parsed);
+          }
+        } catch (e) {}
+        try {
+          const sn = localStorage.getItem('overload-sessions');
+          if (sn) {
+            const parsed = JSON.parse(sn);
+            if (Array.isArray(parsed)) setSessions(parsed);
+          }
+        } catch (e) {}
+        setLoaded(true);
+      }, []);
+
+      // Auto-save sessions
+      useEffect(() => {
+        if (!loaded) return;
+        try { localStorage.setItem('overload-sessions', JSON.stringify(sessions)); } catch (e) {}
+      }, [sessions, loaded]);
+
+      // Auto-save day config
+      useEffect(() => {
+        if (!loaded) return;
+        try { localStorage.setItem('overload-days-config', JSON.stringify(daysConfig)); } catch (e) {}
+      }, [daysConfig, loaded]);
+
+      const selectedDay = daysConfig.find(d => d.id === selectedDayId) || null;
+      const currentSession = sessions.find(s => s.id === currentSessionId) || null;
+      const viewingSession = sessions.find(s => s.id === viewingSessionId) || null;
+      const prevSessionForCurrent = currentSession ? findPreviousSession(sessions, currentSession.dayId, currentSession.id) : null;
+
+      const openDay = (dayId) => { setSelectedDayId(dayId); setView('dayActions'); };
+      const startNewSession = () => {
+        const day = daysConfig.find(d => d.id === selectedDayId);
+        if (!day) return;
+        const newSession = {
+          id: uid(), dayId: day.id, dayName: day.name, dayNumber: day.number,
+          date: Date.now(), completed: false,
+          exercises: day.exercises.map(ex => ({
+            name: ex.name,
+            sets: Array.from({ length: ex.defaultSets }, () => ({ weight: '', reps: '', notes: '', tags: [] })),
+          })),
+        };
+        setSessions(arr => [...arr, newSession]);
+        setCurrentSessionId(newSession.id);
+        setView('workout');
+      };
+      const updateCurrentSession = (next) => setSessions(arr => arr.map(s => s.id === next.id ? next : s));
+      const finishSession = () => {
+        setSessions(arr => arr.map(s => s.id === currentSessionId ? { ...s, completed: true } : s));
+        setCurrentSessionId(null); setView('dayActions');
+      };
+      const discardSession = () => {
+        if (!confirm('Discard this session? All entered data will be lost.')) return;
+        setSessions(arr => arr.filter(s => s.id !== currentSessionId));
+        setCurrentSessionId(null); setView('dayActions');
+      };
+      const saveDayEdits = (newExercises) => {
+        setDaysConfig(arr => arr.map(d => d.id === selectedDayId ? { ...d, exercises: newExercises } : d));
+        setView('dayActions');
+      };
+
+      if (!loaded) {
+        return (
+          <div className="flex items-center justify-center" style={{ minHeight: '100vh' }}>
+            <div className="font-mono text-xs uppercase tracking-[0.3em] pulse-dot" style={{ color: 'var(--accent)' }}>
+              Loading log…
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="mx-auto" style={{ maxWidth: 448, borderLeft: '1px solid var(--border)', borderRight: '1px solid var(--border)', minHeight: '100vh' }}>
+          {view === 'home' && <HomeView days={daysConfig} sessions={sessions} onOpen={openDay}/>}
+          {view === 'dayActions' && selectedDay && (
+            <DayActionsView day={selectedDay} sessions={sessions}
+                            onBack={() => setView('home')} onNew={startNewSession}
+                            onHistory={() => setView('historyList')} onEdit={() => setView('editDay')}/>
+          )}
+          {view === 'workout' && currentSession && (
+            <WorkoutView session={currentSession} prevSession={prevSessionForCurrent}
+                         onChange={updateCurrentSession} onFinish={finishSession}
+                         onDiscard={discardSession} onBack={() => setView('dayActions')}/>
+          )}
+          {view === 'historyList' && selectedDay && (
+            <HistoryListView day={selectedDay} sessions={sessions}
+                             onBack={() => setView('dayActions')}
+                             onOpen={(s) => { setViewingSessionId(s.id); setView('historyDetail'); }}/>
+          )}
+          {view === 'historyDetail' && viewingSession && (
+            <WorkoutView session={viewingSession}
+                         prevSession={findPreviousSession(sessions, viewingSession.dayId, viewingSession.id)}
+                         onChange={() => {}} onBack={() => setView('historyList')} readOnly/>
+          )}
+          {view === 'editDay' && selectedDay && (
+            <EditDayView day={selectedDay} onBack={() => setView('dayActions')} onSave={saveDayEdits}/>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+
+  <script>
+    // Register service worker for offline support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

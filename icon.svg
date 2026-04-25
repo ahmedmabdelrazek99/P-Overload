@@ -1,0 +1,21 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Black rounded background -->
+  <rect width="512" height="512" fill="#0A0A0A" rx="80"/>
+
+  <g fill="#E8FF3A">
+    <!-- Dumbbell: left outer plate -->
+    <rect x="40" y="170" width="36" height="172" rx="3"/>
+    <!-- Left inner plate -->
+    <rect x="84" y="206" width="20" height="100" rx="2"/>
+    <!-- Bar -->
+    <rect x="104" y="240" width="156" height="32" rx="1"/>
+    <!-- Right inner plate -->
+    <rect x="260" y="206" width="20" height="100" rx="2"/>
+    <!-- Right outer plate -->
+    <rect x="288" y="170" width="36" height="172" rx="3"/>
+
+    <!-- Plus sign -->
+    <rect x="370" y="240" width="100" height="32" rx="2"/>
+    <rect x="404" y="206" width="32" height="100" rx="2"/>
+  </g>
+</svg>
